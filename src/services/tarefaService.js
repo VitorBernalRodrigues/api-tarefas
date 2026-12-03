@@ -146,9 +146,11 @@ async function atribuir(id, usuarioId) {
   return salvarAlteracoes(atual, { ...atual, usuario_id: usuario });
 }
 
-async function iniciar(id) {
+// Sem responsável, quem iniciar a tarefa (usuário logado) vira o responsável
+async function iniciar(id, usuarioLogadoId = null) {
   const atual = await buscarPorId(id);
-  return salvarAlteracoes(atual, { ...atual, status: 'Em Andamento' });
+  const usuario_id = atual.usuario_id ?? usuarioLogadoId;
+  return salvarAlteracoes(atual, { ...atual, usuario_id, status: 'Em Andamento' });
 }
 
 async function concluir(id) {
