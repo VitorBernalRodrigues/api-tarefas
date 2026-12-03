@@ -1,6 +1,6 @@
 # API de Gerenciamento de Tarefas
 
-API REST para gerenciamento de tarefas e produtividade de equipes, feita com Node.js, Express e MongoDB.
+API REST para gerenciamento de tarefas e produtividade de equipes, feita com Node.js, Express e MongoDB. O login e o cadastro com e-mail e senha usam o [Better Auth](https://www.better-auth.com/).
 
 **Turma:** 6B
 
@@ -35,6 +35,10 @@ O `npm run dev` executa antes o `npm run db:up`, que inicia (ou cria) o containe
 | `MONGODB_URI`     | `mongodb://localhost:27017` | Endereço do MongoDB       |
 | `MONGODB_DB_NAME` | `api_tarefas`               | Nome do banco de dados    |
 | `CORS_ORIGIN`     | `http://localhost:5173`     | Origem liberada no CORS   |
+| `BETTER_AUTH_SECRET` | texto aleatório (32+ caracteres) | Segredo usado pelo Better Auth para assinar a sessão |
+| `BETTER_AUTH_URL` | `http://localhost:3333`     | Endereço público da API   |
+
+Para gerar o segredo: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
 
 ### Scripts
 
@@ -51,13 +55,13 @@ O `npm run dev` executa antes o `npm run db:up`, que inicia (ou cria) o containe
 
 ```
 src/
-├── config/        conexão com o MongoDB
+├── config/        conexão com o MongoDB e configuração do Better Auth
 ├── rotas/         definição das rotas
 ├── controllers/   recebem a requisição e devolvem a resposta
 ├── services/      validações e regras de negócio
 ├── models/        acesso ao MongoDB (inserir, buscarTodas, buscarPorId, atualizar, remover)
 ├── views/         montagem das respostas compostas
-├── utils/         erros, validações e formato dos documentos
+├── utils/         erros, validações, formato dos documentos e sessão (exigirSessao)
 ├── app.js
 └── server.js
 ```
@@ -70,12 +74,33 @@ Os ids são `ObjectId` do MongoDB, expostos na API como texto de 24 caracteres (
 
 - Todas as rotas ficam sob o prefixo `/api/v1`.
 - Listagens devolvem o envelope `{ "data": [...], "meta": { "total": 0 } }`.
-- Erros devolvem `{ "type": "not_found", "message": "Tarefa não encontrado(a)." }`. Tipos: `validation_error` (400), `invalid_json` (400), `not_found` (404), `route_not_found` (404), `conflict` (409), `business_rule` (422) e `internal_error` (500).
+- Erros devolvem `{ "type": "not_found", "message": "Tarefa não encontrado(a)." }`. Tipos: `validation_error` (400), `invalid_json` (400), `unauthorized` (401), `not_found` (404), `route_not_found` (404), `conflict` (409), `business_rule` (422) e `internal_error` (500).
 - CORS liberado para a origem definida em `CORS_ORIGIN` (padrão `http://localhost:5173`, o front-end em Vite).
+
+## Autenticação (Better Auth)
+
+O cadastro, o login e a sessão ficam a cargo do Better Auth, montado em `/api/auth/*`. Ele guarda os dados nas coleções `user`, `session` e `account` do mesmo banco MongoDB e mantém a sessão num cookie.
+
+| Método | Rota                       | Descrição                                   |
+| ------ | -------------------------- | ------------------------------------------- |
+| POST   | `/api/auth/sign-up/email`  | Cadastra e já entra (`name`, `email`, `password`) |
+| POST   | `/api/auth/sign-in/email`  | Entra (`email`, `password`)                 |
+| GET    | `/api/auth/get-session`    | Devolve a sessão atual ou `null`            |
+| POST   | `/api/auth/sign-out`       | Sai e apaga o cookie                        |
+
+```json
+{ "name": "Ana Souza", "email": "ana@exemplo.com", "password": "segredo123" }
+```
+
+A senha precisa ter no mínimo 8 caracteres. Os erros do Better Auth vêm como `{ "code": "INVALID_EMAIL_OR_PASSWORD", "message": "..." }`.
+
+Cada conta do Better Auth é ligada, pelo e-mail, a um registro da coleção `usuarios` (criado no primeiro acesso, se ainda não existir). É esse id que vira o responsável quando o usuário inicia uma tarefa sem responsável.
+
+**Todas as rotas de `/api/v1` (exceto `GET /api/v1`) exigem login.** Sem o cookie de sessão a resposta é `401 { "type": "unauthorized", "message": "Faça login para continuar." }`. Quem chama de outra origem (o front em Vite) precisa enviar `credentials: 'include'` no `fetch`; o CORS da API já responde com `Access-Control-Allow-Credentials: true`.
 
 ## Rotas
 
-Os caminhos abaixo são relativos a `/api/v1`.
+Os caminhos abaixo são relativos a `/api/v1` e exigem login.
 
 ### Usuários
 
@@ -116,7 +141,7 @@ Os caminhos abaixo são relativos a `/api/v1`.
 | PUT    | `/tarefas/:id`          | Atualiza uma tarefa                |
 | DELETE | `/tarefas/:id`          | Remove uma tarefa                  |
 | PATCH  | `/tarefas/:id/atribuir` | Define o responsável               |
-| PATCH  | `/tarefas/:id/iniciar`  | Inicia a tarefa                    |
+| PATCH  | `/tarefas/:id/iniciar`  | Inicia a tarefa (sem responsável, o usuário logado vira o responsável) |
 | PATCH  | `/tarefas/:id/concluir` | Conclui a tarefa                   |
 
 Filtros da listagem: `status`, `usuario_id`, `categoria_id` e `atrasadas=true`.
