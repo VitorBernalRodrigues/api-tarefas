@@ -1,11 +1,13 @@
 import 'dotenv/config';
 import app from './app.js';
 import { conectar, desconectar } from './config/banco.js';
+import { iniciarAuth } from './config/auth.js';
 
 const PORTA = process.env.PORT || 3333;
 
 try {
-  await conectar();
+  const db = await conectar();
+  iniciarAuth(db);
   console.log('Conectado ao MongoDB');
 } catch (erro) {
   console.error('Não foi possível conectar ao MongoDB. Verifique MONGODB_URI, MONGODB_DB_NAME e se o servidor está em execução.');

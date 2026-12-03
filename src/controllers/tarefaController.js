@@ -30,7 +30,7 @@ async function atribuir(req, res) {
 }
 
 async function iniciar(req, res) {
-  res.json(await tarefaService.iniciar(idDaRota(req)));
+  res.json(await tarefaService.iniciar(idDaRota(req), req.usuarioId));
 }
 
 async function concluir(req, res) {

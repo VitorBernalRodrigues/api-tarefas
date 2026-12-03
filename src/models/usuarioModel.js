@@ -10,6 +10,15 @@ export async function inserir(usuario) {
   return resultado.insertedId;
 }
 
+// Busca pelo filtro; se não existir, cria com os dados (upsert em uma única operação)
+export async function buscarOuCriar(filtro, dadosNovos) {
+  return colecao().findOneAndUpdate(
+    filtro,
+    { $setOnInsert: dadosNovos },
+    { upsert: true, returnDocument: 'after' }
+  );
+}
+
 export async function buscarTodas(filtro = {}) {
   return colecao().find(filtro).toArray();
 }

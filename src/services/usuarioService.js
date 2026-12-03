@@ -44,6 +44,17 @@ async function atualizar(id, corpo) {
   return buscarPorId(id);
 }
 
+// Liga a conta do Better Auth a um registro da coleção "usuarios" (pelo e-mail).
+// Se ainda não existir, cria. Devolve o id do usuário.
+async function garantirPorEmail(nome, email) {
+  const emailNormalizado = email.toLowerCase();
+  const usuario = await Usuario.buscarOuCriar(
+    { email: emailNormalizado },
+    { nome, email: emailNormalizado, criado_em: new Date().toLocaleString('sv-SE') }
+  );
+  return usuario._id.toHexString();
+}
+
 async function remover(id) {
   await buscarPorId(id);
   const tarefas = await Tarefa.buscarTodas({ usuario_id: id });
@@ -61,4 +72,4 @@ async function historico(id) {
   return { usuario, tarefas };
 }
 
-export { listar, buscarPorId, criar, atualizar, remover, historico };
+export { listar, buscarPorId, criar, atualizar, remover, historico, garantirPorEmail };
