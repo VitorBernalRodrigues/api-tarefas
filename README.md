@@ -70,6 +70,19 @@ Fluxo de uma requisição: `rotas -> controllers -> services -> models`.
 
 Os ids são `ObjectId` do MongoDB, expostos na API como texto de 24 caracteres (ex.: `"65f1c2a9e4b0a1b2c3d4e5f6"`).
 
+## Regras de negócio
+
+- A tarefa pode estar `Pendente` (padrão), `Em Andamento` ou `Concluída`.
+- Para ficar em andamento, a tarefa precisa de um responsável. Em `/iniciar`, se não houver, o usuário logado assume.
+- Cada usuário pode ter no máximo 3 tarefas em andamento.
+- Quem tem tarefa atrasada (prazo vencido e não concluída) não pode receber novas tarefas.
+- A tarefa só pode ser concluída quando não houver subtarefas pendentes.
+- Tarefa concluída não aceita subtarefa pendente. É preciso reabrir a tarefa antes.
+- Toda subtarefa pertence a uma tarefa existente.
+- E-mail de usuário e nome de categoria não podem se repetir.
+- Excluir uma tarefa exclui também as subtarefas dela.
+- Excluir um usuário ou uma categoria não exclui as tarefas, que apenas ficam sem responsável ou sem categoria.
+
 ## Formato das respostas
 
 - Todas as rotas ficam sob o prefixo `/api/v1`.
